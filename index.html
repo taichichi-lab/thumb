@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>サムネ作成ツール</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#ff4a1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="サムネ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#f1f1f1);--sub:light-dark(#666,#a5a5a5);--line:light-dark(#dcdcd8,#353535);--ac:#ff4a1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1120px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.1;margin:0 0 4px;font-weight:900}
+.lead{margin:0 0 14px;color:var(--sub);font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr);gap:14px}}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;position:sticky;top:12px}
+@media(max-width:760px){.stage{position:static}}
+canvas#cv{width:100%;height:auto;display:block;border-radius:8px;touch-action:none;cursor:grab;background:repeating-conic-gradient(#0000 0 25%,#8881 0 50%) 0 0/20px 20px}
+.hint{font-size:13px;color:var(--sub);margin:8px 2px 0}
+.panel{display:grid;gap:14px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.box h2{font-size:16px;margin:0 0 10px;font-weight:700}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.btn.main{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 4px 4px;cursor:pointer;display:grid;justify-items:center;gap:2px;min-height:44px}
+.chip svg{width:40px;height:40px}
+.chip span{font-size:13px;color:var(--sub)}
+.chip[aria-pressed=true]{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac) inset}
+.chip[aria-pressed=true] span{color:var(--ac);font-weight:700}
+.field{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px}
+.field output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--ac);height:32px}
+input[type=text]{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);width:9em;font-size:16px}
+select{height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);font-size:16px}
+.small{font-size:13px;color:var(--sub);margin:6px 0 0}
+.sel{display:none}.sel.on{display:block}
+.stage .box{border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 2px 2px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:50;max-width:calc(100vw - 32px);padding:14px 20px;border-radius:14px;font-weight:700;font-size:16px;line-height:1.4;box-shadow:0 8px 28px #0006;transition:opacity .2s,transform .2s;background:#151515;color:#fff;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.ok{background:#1f8a4c}#toast.ng{background:#c53a1a}
+#out img{width:100%;border-radius:8px;margin-top:10px;display:block}
+#msg{font-size:14px;margin:8px 0 0;min-height:1.2em}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>サムネ作成ツール</h1>
+<p class="lead">マスをタップで写真を入れる → 並びを決める → 保存。ドラッグで位置調整。</p>
+<div class="grid">
+<section class="stage">
+<canvas id="cv" width="1080" height="1080" aria-label="プレビュー"></canvas>
+<div class="row" style="justify-content:space-between;flex-wrap:nowrap;gap:12px"><p class="hint" id="hint">空のマスをタップすると、そのマスに写真を入れられます。</p><button class="btn" id="clearBtn" style="flex:none;margin-top:8px">全部クリア</button></div>
+<div class="box sel" id="selBox">
+<h2>選択中のマス</h2>
+<div class="field"><label for="zoom">ズーム</label><input type="range" id="zoom" min="1" max="4" step="0.01" value="1"><output id="zoomV">1.0×</output></div>
+<div class="row" style="margin-top:10px">
+<button class="btn" id="prevBtn">← 前と入替</button>
+<button class="btn" id="nextBtn">後と入替 →</button>
+<button class="btn" id="rotBtn">↻ 90°回転</button>
+<button class="btn" id="repBtn">写真を変更</button>
+<button class="btn" id="delBtn">外す</button>
+</div>
+</div>
+</section>
+
+<section class="panel">
+<div class="box">
+<h2>1. マスの並び</h2>
+<div class="chips" id="chips"></div>
+<div class="row" style="margin-top:12px">
+<label for="spec" style="font-size:15px">自由入力</label>
+<input type="text" id="spec" inputmode="numeric" value="2-3" aria-describedby="specHelp">
+<button class="btn" id="specBtn">反映</button>
+</div>
+<p class="small" id="specHelp">1段に何マスかを「-」でつなぐ。例：2-3 は上2マス・下3マス、4-4-4 は12マス。</p>
+</div>
+
+<div class="box">
+<h2>2. 見た目</h2>
+<div style="display:grid;gap:6px">
+<div class="field"><label for="gap">すき間</label><input type="range" id="gap" min="0" max="60" value="20"><output id="gapV">20</output></div>
+<div class="field"><label for="rad">角の丸み</label><input type="range" id="rad" min="0" max="80" value="28"><output id="radV">28</output></div>
+<div class="field"><label for="bg">背景色</label><input type="color" id="bg" value="#ffffff" style="height:40px;width:100%;border:0;background:none"><span></span></div>
+<div class="field"><label for="ratio">比率</label><select id="ratio"><option value="1">正方形 1:1</option><option value="1.25">縦長 4:5</option><option value="0.75">横長 4:3</option></select><span></span></div>
+</div>
+</div>
+
+<div class="box">
+<h2>3. 保存</h2>
+<div class="row">
+<button class="btn main" id="saveBtn">保存・共有</button>
+<button class="btn" id="showBtn">長押し保存用に表示</button>
+</div>
+<p class="small">「保存・共有」で出るメニューから「画像を保存」やメルカリを選べます。</p>
+<p id="msg" role="status"></p>
+<div id="out"></div>
+</div>
+</section>
+</div>
+</div>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+const PRESETS=['1','2','1-1','1-2','2-1','1-3','2-2','2-3','3-2','3-3','2-2-2','3-3-3','4-4-4'];
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const saved=store.get('thumbSettings')||{};
+let rows=Array.isArray(saved.rows)?saved.rows:[2,3],slots=[],sel=-1,pickFor=-1;
+let gap=saved.gap??20,rad=saved.rad??28,bg=saved.bg||'#ffffff',ratio=saved.ratio||1;
+const W=1080;
+const total=()=>rows.reduce((a,b)=>a+b,0);
+const remember=()=>store.set('thumbSettings',{rows,gap,rad,bg,ratio});
+
+function parseSpec(s){
+  const r=String(s).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).split(/[^0-9]+/).filter(Boolean).map(Number).filter(n=>n>0&&n<=8);
+  return r.length&&r.length<=6?r:null;
+}
+function cells(){
+  const H=Math.round(W*ratio),out=[],R=rows.length;
+  const rh=(H-gap*(R+1))/R;
+  rows.forEach((n,i)=>{
+    const cw=(W-gap*(n+1))/n,y=gap+i*(rh+gap);
+    for(let j=0;j<n;j++)out.push({x:gap+j*(cw+gap),y,w:cw,h:rh});
+  });
+  return out;
+}
+function rr(c,x,y,w,h,r){r=Math.min(r,w/2,h/2);c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
+function geom(s,c){
+  const nw=s.img.naturalWidth,nh=s.img.naturalHeight,odd=(s.rot|0)%2;
+  const iw=odd?nh:nw,ih=odd?nw:nh;
+  const k=Math.max(c.w/iw,c.h/ih)*s.z,dw=iw*k,dh=ih*k;
+  const mx=(dw-c.w)/2,my=(dh-c.h)/2;
+  s.px=Math.max(-mx,Math.min(mx,s.px));s.py=Math.max(-my,Math.min(my,s.py));
+  return {cx:c.x+c.w/2+s.px,cy:c.y+c.h/2+s.py,w:nw*k,h:nh*k};
+}
+function render(c,ui){
+  const H=Math.round(W*ratio);
+  if(c.canvas.height!==H)c.canvas.height=H;
+  c.fillStyle=bg;c.fillRect(0,0,W,H);
+  cells().forEach((g,i)=>{
+    const s=slots[i];
+    c.save();rr(c,g.x,g.y,g.w,g.h,rad);c.clip();
+    if(s&&s.img){const d=geom(s,g);c.translate(d.cx,d.cy);c.rotate((s.rot|0)*Math.PI/2);c.drawImage(s.img,-d.w/2,-d.h/2,d.w,d.h)}
+    else if(ui){
+      c.fillStyle='#8882';c.fillRect(g.x,g.y,g.w,g.h);
+      c.fillStyle='#8889';c.font='700 '+Math.max(28,Math.min(g.w,g.h)/5)+'px "Zen Kaku Gothic New",sans-serif';
+      c.textAlign='center';c.textBaseline='middle';c.fillText('＋',g.x+g.w/2,g.y+g.h/2-14);
+      c.font='500 26px "Zen Kaku Gothic New",sans-serif';c.fillText(String(i+1),g.x+g.w/2,g.y+g.h/2+Math.min(g.w,g.h)/6);
+    }
+    c.restore();
+    if(ui&&i===sel){c.save();rr(c,g.x+3,g.y+3,g.w-6,g.h-6,Math.max(0,rad-3));c.lineWidth=6;c.strokeStyle='#ff4a1c';c.stroke();c.restore()}
+  });
+}
+const draw=()=>render(ctx,true);
+
+function chipSvg(r){
+  const s=40,g=3,R=r.length,rh=(s-g*(R+1))/R;let h='';
+  r.forEach((n,i)=>{const cw=(s-g*(n+1))/n;for(let j=0;j<n;j++)h+=`<rect x="${g+j*(cw+g)}" y="${g+i*(rh+g)}" width="${cw}" height="${rh}" rx="2" fill="currentColor" opacity=".75"/>`});
+  return `<svg viewBox="0 0 40 40" aria-hidden="true">${h}</svg>`;
+}
+function drawChips(){
+  const key=rows.join('-');
+  $('chips').innerHTML=PRESETS.map(p=>`<button class="chip" data-p="${p}" aria-pressed="${p===key}" aria-label="${p}">${chipSvg(parseSpec(p))}<span>${p}</span></button>`).join('');
+}
+function setRows(r){rows=r;$('spec').value=r.join('-');if(sel>=total())select(-1);drawChips();draw();updHint();remember()}
+function select(i){
+  sel=i;const s=slots[i];
+  $('selBox').classList.toggle('on',i>=0);
+  if(i>=0){$('zoom').value=s&&s.img?s.z:1;$('zoomV').textContent=(+$('zoom').value).toFixed(1)+'×';
+    $('prevBtn').disabled=i===0;$('nextBtn').disabled=i>=total()-1;$('zoom').disabled=$('delBtn').disabled=$('rotBtn').disabled=!(s&&s.img)}
+  draw();
+}
+function updHint(){
+  const n=total(),f=slots.slice(0,n).filter(s=>s&&s.img).length;
+  $('hint').textContent=`${n}マス中 ${f}マスに写真あり。`+(f<n?'空のマスをタップで写真を入れられます（複数選ぶと空きマスに順番に入ります）。':'ドラッグで写る位置を調整できます。');
+}
+function loadFile(f){return new Promise(res=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=u})}
+
+$('repBtn').onclick=()=>{pickFor=sel;$('file').click()};
+$('file').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';
+  const ims=(await Promise.all(fs.map(loadFile))).filter(Boolean);
+  if(!ims.length)return;
+  if(pickFor>=0){slots[pickFor]={img:ims.shift(),z:1,px:0,py:0}}
+  let k=0;
+  for(const im of ims){while(slots[k]&&slots[k].img)k++;slots[k]={img:im,z:1,px:0,py:0};k++}
+  if(pickFor>=0)select(pickFor);else draw();
+  pickFor=-1;updHint();
+};
+$('clearBtn').onclick=()=>{slots=[];select(-1);updHint()};
+$('delBtn').onclick=()=>{slots[sel]=null;select(sel);updHint()};
+function swap(a,b){[slots[a],slots[b]]=[slots[b],slots[a]];select(b);updHint()}
+$('rotBtn').onclick=()=>{const s=slots[sel];if(!s||!s.img)return;s.rot=((s.rot|0)+1)%4;s.px=s.py=0;draw()};
+$('prevBtn').onclick=()=>swap(sel,sel-1);
+$('nextBtn').onclick=()=>swap(sel,sel+1);
+$('zoom').oninput=e=>{const s=slots[sel];if(!s||!s.img)return;s.z=+e.target.value;$('zoomV').textContent=s.z.toFixed(1)+'×';draw()};
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(b)setRows(parseSpec(b.dataset.p))};
+$('specBtn').onclick=()=>{const r=parseSpec($('spec').value);if(r)setRows(r);else $('spec').focus()};
+$('spec').onkeydown=e=>{if(e.key==='Enter')$('specBtn').click()};
+[['gap',v=>gap=v],['rad',v=>rad=v]].forEach(([id,f])=>$(id).oninput=e=>{f(+e.target.value);$(id+'V').textContent=e.target.value;draw();remember()});
+$('bg').oninput=e=>{bg=e.target.value;draw();remember()};
+$('ratio').onchange=e=>{ratio=+e.target.value;draw();remember()};
+
+let drag=null;
+function hit(e){
+  const r=cv.getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  return {i:cells().findIndex(g=>x>=g.x&&x<=g.x+g.w&&y>=g.y&&y<=g.y+g.h),k};
+}
+cv.addEventListener('pointerdown',e=>{
+  const h=hit(e);if(h.i<0)return;
+  cv.setPointerCapture(e.pointerId);
+  drag={i:h.i,k:h.k,x:e.clientX,y:e.clientY,moved:false};
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<6)return;
+  drag.moved=true;const s=slots[drag.i];if(!s||!s.img)return;
+  if(sel!==drag.i)select(drag.i);
+  s.px+=dx*drag.k;s.py+=dy*drag.k;drag.x=e.clientX;drag.y=e.clientY;draw();
+});
+cv.addEventListener('pointerup',()=>{
+  if(!drag)return;const d=drag;drag=null;
+  if(d.moved)return;
+  const s=slots[d.i];
+  if(!(s&&s.img)){pickFor=d.i;sel=d.i;$('file').click();return}
+  select(sel===d.i?-1:d.i);
+});
+cv.addEventListener('pointercancel',()=>{drag=null});
+cv.addEventListener('wheel',e=>{
+  const h=hit(e),s=slots[h.i];if(!s||!s.img)return;e.preventDefault();
+  s.z=Math.max(1,Math.min(4,s.z*(e.deltaY<0?1.06:0.94)));if(sel!==h.i)select(h.i);else{$('zoom').value=s.z;$('zoomV').textContent=s.z.toFixed(1)+'×';draw()}
+},{passive:false});
+
+function exportBlob(){
+  const c=document.createElement('canvas');c.width=W;c.height=Math.round(W*ratio);
+  render(c.getContext('2d'),false);
+  return new Promise(r=>c.toBlob(b=>r({b,url:c.toDataURL('image/jpeg',0.92)}),'image/png'));
+}
+let tt=0;
+const msg=(t,kind='',keep=false)=>{
+  $('msg').textContent=t;const el=$('toast');el.textContent=t;el.className='on '+kind;
+  clearTimeout(tt);if(!keep)tt=setTimeout(()=>el.className=kind,3200);
+};
+$('saveBtn').onclick=async()=>{
+  const btn=$('saveBtn');if(btn.disabled)return;
+  btn.disabled=true;btn.textContent='作成中…';msg('画像を作っています…','',true);
+  try{await doSave()}catch(e){msg('保存できませんでした。「長押し保存用に表示」を使ってください','ng')}
+  finally{btn.disabled=false;btn.textContent='保存・共有'}
+};
+async function doSave(){
+  const {b}=await exportBlob(),d=new Date(),p=n=>String(n).padStart(2,'0');
+  const name=`thumb_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.png`;
+  const file=new File([b],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    msg('メニューから保存先を選んでください','',true);
+    try{await navigator.share({files:[file]});msg('✓ 完了しました','ok')}
+    catch(err){if(err&&err.name==='AbortError')msg('キャンセルしました');else throw err}
+    return;
+  }
+  const a=document.createElement('a'),u=URL.createObjectURL(b);
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),10000);
+  msg('✓ ダウンロードしました','ok');
+}
+$('showBtn').onclick=async()=>{
+  const {url}=await exportBlob();const im=new Image();im.src=url;im.alt='完成画像';
+  $('out').replaceChildren(im);msg('下に表示した画像を長押しして保存してください');im.onload=()=>im.scrollIntoView({behavior:'smooth',block:'center'});
+};
+
+$('gap').value=gap;$('gapV').textContent=gap;$('rad').value=rad;$('radV').textContent=rad;$('bg').value=bg;$('ratio').value=String(ratio);$('spec').value=rows.join('-');
+drawChips();draw();updHint();
+document.fonts&&document.fonts.ready.then(draw);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
